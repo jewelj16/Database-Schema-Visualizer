@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Database Data Dictionary Tool</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>Database Data Dictionary Tool</h1>
+            <p class="subtitle">Generate documentation and relationship diagrams for your database</p>
+        </div>
+    </header>
+    
+    <div class="container">
+        <div class="main-content">
+            <div class="input-section">
+                <h2>Input Database Schema</h2>
+                <textarea id="schemaInput" placeholder="Paste your database schema in JSON format here...">
+{
+  "database": "ECommerceDB",
+  "tables": [
+    {
+      "name": "Users",
+      "description": "Stores user account information",
+      "columns": [
+        {"name": "user_id", "type": "INT", "primaryKey": true, "description": "Unique user identifier"},
+        {"name": "username", "type": "VARCHAR(50)", "nullable": false, "description": "User login name"},
+        {"name": "email", "type": "VARCHAR(100)", "nullable": false, "description": "User email address"},
+        {"name": "created_at", "type": "DATETIME", "description": "Account creation timestamp"}
+      ]
+    },
+    {
+      "name": "Orders",
+      "description": "Stores customer orders",
+      "columns": [
+        {"name": "order_id", "type": "INT", "primaryKey": true, "description": "Unique order identifier"},
+        {"name": "user_id", "type": "INT", "foreignKey": {"table": "Users", "column": "user_id"}, "description": "Reference to user who placed the order"},
+        {"name": "order_date", "type": "DATETIME", "nullable": false, "description": "Date and time when order was placed"},
+        {"name": "total_amount", "type": "DECIMAL(10,2)", "description": "Total order amount"},
+        {"name": "status", "type": "VARCHAR(20)", "description": "Order status"}
+      ]
+    },
+    {
+      "name": "Products",
+      "description": "Stores product information",
+      "columns": [
+        {"name": "product_id", "type": "INT", "primaryKey": true, "description": "Unique product identifier"},
+        {"name": "product_name", "type": "VARCHAR(100)", "nullable": false, "description": "Name of the product"},
+        {"name": "price", "type": "DECIMAL(8,2)", "description": "Product price"},
+        {"name": "category_id", "type": "INT", "foreignKey": {"table": "Categories", "column": "category_id"}, "description": "Reference to product category"},
+        {"name": "in_stock", "type": "BOOLEAN", "description": "Product availability"}
+      ]
+    },
+    {
+      "name": "Categories",
+      "description": "Stores product categories",
+      "columns": [
+        {"name": "category_id", "type": "INT", "primaryKey": true, "description": "Unique category identifier"},
+        {"name": "category_name", "type": "VARCHAR(50)", "nullable": false, "description": "Name of the category"},
+        {"name": "description", "type": "TEXT", "description": "Category description"}
+      ]
+    },
+    {
+      "name": "OrderItems",
+      "description": "Stores items within each order",
+      "columns": [
+        {"name": "order_item_id", "type": "INT", "primaryKey": true, "description": "Unique order item identifier"},
+        {"name": "order_id", "type": "INT", "foreignKey": {"table": "Orders", "column": "order_id"}, "description": "Reference to the order"},
+        {"name": "product_id", "type": "INT", "foreignKey": {"table": "Products", "column": "product_id"}, "description": "Reference to the product"},
+        {"name": "quantity", "type": "INT", "nullable": false, "description": "Quantity of the product in the order"},
+        {"name": "unit_price", "type": "DECIMAL(8,2)", "description": "Price per unit at the time of order"}
+      ]
+    },
+    {
+      "name": "Payments",
+      "description": "Stores payment information for orders",
+      "columns": [
+        {"name": "payment_id", "type": "INT", "primaryKey": true, "description": "Unique payment identifier"},
+        {"name": "order_id", "type": "INT", "foreignKey": {"table": "Orders", "column": "order_id"}, "description": "Reference to the order"},
+        {"name": "payment_method", "type": "VARCHAR(50)", "description": "Payment method used"},
+        {"name": "amount", "type": "DECIMAL(10,2)", "description": "Payment amount"},
+        {"name": "payment_date", "type": "DATETIME", "description": "Date and time of payment"}
+      ]
+    }
+  ]
+}
+                </textarea>
+                
+                <button id="parseBtn" class="btn">Generate Data Dictionary</button>
+                <button id="clearBtn" class="btn btn-danger">Clear</button>
+                
+                <div id="inputMessage" class="hidden"></div>
+                
+                <div class="instructions">
+                    <h3>How to Generate Schema from Your Database</h3>
+                    <p>You can extract schema information from your database using the following methods:</p>
+                    
+                    <h4>For MySQL:</h4>
+                    <ul>
+                        <li>Use <code>SHOW TABLES</code> to list all tables.</li>
+                        <li>Use <code>DESCRIBE table_name</code> to get column information.</li>
+                        <li>Use <code>SHOW CREATE TABLE table_name</code> to retrieve the detailed table structure.</li>
+                    </ul>
+                    
+                    <h4>For PostgreSQL:</h4>
+                    <ul>
+                        <li>Use <code>\dt</code> to list all tables.</li>
+                        <li>Use <code>\d table_name</code> to display the table structure.</li>
+                        <li>Query the <code>information_schema</code> for detailed metadata.</li>
+                    </ul>
+                    
+                    <h4>For SQL Server:</h4>
+                    <ul>
+                        <li>Use <code>sp_tables</code> to list all tables.</li>
+                        <li>Use <code>sp_columns table_name</code> to get column details.</li>
+                        <li>Query the <code>INFORMATION_SCHEMA</code> views for metadata.</li>
+                    </ul>
+                    
+                    <p> </p>
+                    <br>
+                    
+                <h3>How to Create JSON from Your Schema</h3>
+                    <p>Follow these steps to convert your SQL schema into the JSON format:</p>
+                    <br>
+                    <ol>
+                        <li><strong>Set your database name:</strong> Use the actual database name for the <code>"database"</code> key.</li>
+                        <li><strong>List all tables:</strong> Create an array called <code>"tables"</code>, where each entry represents a table with its <code>name</code>, <code>description</code>, and <code>columns</code> (array of name, type, primaryKey, description..).</li>
+                        <li><strong>Define columns:</strong> For each table, list all columns with their properties, including:
+                        <ul>
+                            <li><code>"name"</code>: The column name.</li>
+                            <li><code>"type"</code>: The exact SQL data type (e.g., <code>INT</code>, <code>VARCHAR(50)</code>).</li>
+                            <li><code>"primaryKey"</code>: Set to <code>true</code> if the column is a primary key.</li>
+                            <li><code>"nullable"</code>: Set to <code>false</code> if the column is NOT NULL; otherwise, omit.</li>
+                            <li><code>"description"</code>: Optional; a brief explanation of the column.</li>
+                            <li><code>"foreignKey"</code>: If applicable, an object specifying <code>"table"</code> and <code>"column"</code> that this column references.</li>
+                        </ul>
+                        </li>
+                        <li><strong>Include optional descriptions:</strong> Add meaningful descriptions for tables and columns to improve clarity.</li>
+                        <li><strong>Validate your JSON:</strong> Use a JSON validator to ensure the correctness of your output.</li>
+                    </ol>
+                    
+                      <h4>Sample JSON</h4>
+                        <pre>
+{
+  "database": "SampleDB",
+  "tables": [
+    {
+      "name": "Users",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "INT",
+          "primaryKey": true,
+          "description": "Unique user identifier"
+        },
+        {
+          "name": "username",
+          "type": "VARCHAR(50)",
+          "nullable": false,
+          "description": "User's login name"
+        },
+        {
+          "name": "email",
+          "type": "VARCHAR(100)",
+          "description": "User email address"
+        }
+      ]
+    }
+  ]
+}
+                    </pre>
+                </div>
+            </div>
+
+            
+            <div class="output-section">
+                <div class="output-header">
+                    <h2>Database Relationship Diagram</h2>
+                    <div class="database-info" id="databaseInfo"></div>
+                </div>
+                
+                <div id="outputContent">
+                    <div class="diagram-container">
+                        <div class="relationship-diagram" id="relationshipDiagram">
+                            <div style="text-align: center; padding-top: 200px; color: #666; font-size: 18px;">
+                                Your database relationship diagram will appear here after you generate it.
+                            </div>
+                        </div>
+                        <div class="legend">
+                            <div class="legend-item">
+                                <div class="legend-color legend-pk"></div>
+                                <span>Primary Key</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color legend-fk"></div>
+                                <span>Foreign Key</span>
+                            </div>
+                        </div>
+                        <div class="drag-instructions">
+                            Drag and drop tables to rearrange the diagram. Relationships will update automatically.
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="export-options">
+                    <button id="exportHtmlBtn" class="btn" disabled>Export as HTML</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="index.js"></script>
+    <script src="../Q6/tracker.js"></script>
+</body>
+</html>
